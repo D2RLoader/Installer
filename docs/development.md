@@ -8,11 +8,11 @@
 | `src/languages` | The texts of Setup in each language (`.isl` files). See [translations.md](translations.md). |
 | `src/third_party` | A JSON reader for Inno Setup scripts. See [NOTICE.md](../src/third_party/NOTICE.md). |
 | `tests` | Automatic tests. |
-| `tools` | `make-manifest.py` (the manifest and the download files), `build.py` (builds the installer, signed or not), `sign.ps1` (the signing step that `build.py` gives to Inno Setup), and `publish.py` (uploads a release over SSH). See [releasing.md](releasing.md). |
+| `tools` | `make-manifest.py` (the manifest and the download files), `build.py` (builds the installer, signed or not), and `sign.ps1` (the signing step that `build.py` gives to Inno Setup). See [releasing.md](releasing.md). |
 | `docs` | This documentation. |
 | `assets` | The pictures of the Setup window, made from the D2RLoader logo (`portal.png`). `generated` has the finished files. Run `python -I assets/make-art.py` to make them again. It needs `ffmpeg`. |
 
-The `.cmd` files in the main folder run the Python tools without options: `build-installer.cmd`, `make-release.cmd`, `publish-release.cmd`, and `run-tests.cmd`.
+The `.cmd` files in the main folder run the Python tools without options: `build-installer.cmd` and `run-tests.cmd`.
 
 ## Build
 
@@ -43,7 +43,6 @@ You need Inno Setup 7 and Python 3. Double-click `run-tests.cmd`, or run `python
   - A 40 MB file, folder names with non-English letters, and an install from the files that `tools/make-manifest.py` writes.
   - File addresses that answer with a redirect to another host (`127.0.0.2`), as the files of a GitHub release do.
 - `tests/check-make-manifest.py` tests `tools/make-manifest.py` with small fake release zips: a good release, and many bad ones that each break one rule.
-- `tests/check-publish.py` tests `tools/publish.py`. The "server" is a folder on your PC, `tests/fake_ssh.py` stands in for `ssh` and `scp`, and a small web server hands out that folder. Nothing leaves your PC.
 - `tests/check-languages.py` checks that every translation file has the same texts and `%` codes as `english.isl`, and that every text used in the code exists.
 
 ### Continuous build

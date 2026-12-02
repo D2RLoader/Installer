@@ -1,7 +1,7 @@
 """Builds and runs every test of the installer.
 
 Steps:
-  1. Make the manifest test files. Check the translation files, tools/make-manifest.py, and tools/publish.py.
+  1. Make the manifest test files. Check the translation files and tools/make-manifest.py.
   2. Build and run the unit tests (tests/unit.iss). They read out/unit-report.txt.
   3. Build the installer twice: the production build (compile check) and the test build.
   4. Run the end-to-end tests (tests/e2e.py).
@@ -36,7 +36,6 @@ def main():
 	subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "make-fixtures.py")], check=True)
 	failed |= subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "check-languages.py")]).returncode != 0
 	failed |= subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "check-make-manifest.py")]).returncode != 0
-	failed |= subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "check-publish.py")]).returncode != 0
 
 	failed |= not compile_script(iscc, "tests/unit.iss")
 	report = ROOT / "out" / "unit-report.txt"

@@ -1,38 +1,19 @@
 # Releasing
 
-This page is for the maintainer. It describes how a D2RLoader release reaches players. The installer itself does not change for each release. It reads a manifest from the website, and the manifest lists the files of the newest D2RLoader.
+This page is for the maintainer. It describes how a D2RLoader release and an installer release reach players.
 
-The website has its own steps (the download page with the version and the hash, and a check of the live files). They are in the website project.
+## A D2RLoader release
 
-## Publish a release
+The installer does not change for a D2RLoader release. It reads the manifest at `https://d2rloader.net/download/manifest.json`. The website makes the manifest from its release record, and the file addresses in it point to the files of the GitHub release in `D2RLoader/D2RLoader`.
 
-1. Build D2RLoader. Its build writes the release ZIP `D2RLoader-<version>.zip` and the file `D2RLoader-<version>.zip.sha256`.
-2. Drag the ZIP onto `publish-release.cmd`. It asks where to publish: the test folder or the live site. It shows the files and waits until you type `yes`. Then it uploads the ZIP and the four files, and `manifest.json` last. At the end it downloads every public file and checks its size and SHA-256 hash. Do the test folder first (see below). Then do the live site.
-3. When the installer code changed, release the installer on the release page (see [Release the installer](#release-the-installer)).
+The release page of the website (`https://admin.d2rloader.net/releases`) publishes a D2RLoader release from the signed release ZIP. It makes the GitHub release, checks the public files, and then switches the website and the manifest to the new release. The steps are in the release guide of the website project.
 
-`make-release.cmd` does only the first half of step 2. It writes `manifest.json` and the files into `out\release` and uploads nothing. Use it to look at the result, or to upload by hand. It checks the ZIP against the `.sha256` file, and it stops with an error if the release breaks a rule of [manifest.md](manifest.md).
+## Test a change of the installer
 
-## Settings for the upload
+1. Run `run-tests.cmd`. It must end with `ALL TESTS PASSED`. See [development.md](development.md#tests).
+2. To click through the pages yourself, run `python -I tests/try-wizard.py`. It uses fake game folders and a fake website on your PC (see [development.md](development.md#try-the-wizard)).
 
-Copy `publish.env.example` to `publish.env`. The file is not committed. It holds only the name of the SSH target (a `Host` entry in `~/.ssh/config`), the folder on the server, and the public address of that folder. No key and no password are in the project. The scripts use the `ssh` and `scp` programs from your PATH, so test your login first with `ssh <your SSH target> true`. If the key has a passphrase, load it into the ssh-agent (`ssh-add`), or you must type it for each connection.
-
-How the upload keeps the live site safe:
-
-- Each file goes into a temporary folder on the server first, and then moves into place, so nobody gets a half-written file. The temporary folder is removed after an error too.
-- `manifest.json` moves last, after the ZIP and the four files.
-- The script sets the permissions that the web server needs (files 644, folders 755).
-- A preview version (for example `1.4.0-beta-preview.1`) goes only to the test folder, unless you give `--allow-preview` in a terminal.
-- If a public file is wrong after the upload, the script says which one and stops.
-
-## Test a release before it goes live
-
-Choose the test folder in `publish-release.cmd`. The files go to the `test` folder of the server (`https://d2rloader.net/download/test/`), without the ZIP. Then build an installer that reads the test manifest, and click through it:
-
-```
-.\build-installer.cmd https://d2rloader.net/download/test/manifest.json
-```
-
-This makes `out\D2RLoader-Installer-staging.exe`. It never replaces the real installer. Remove the files in the test folder afterwards.
+`build-installer.cmd <https address of a manifest>` makes a staging build, `out\D2RLoader-Installer-staging.exe`, that reads the manifest at that address. It never replaces the real installer, and the release page refuses it.
 
 ## Release the installer
 
@@ -58,4 +39,4 @@ The same page has the Automatic Installer switch. It decides if the download pag
 
 `build-installer.cmd` signs Setup and its uninstaller when the certificate `CN=D2RLoader` is in the Windows certificate store. See [development.md](development.md#build) and the "Code signing policy" in the [README](../README.md#code-signing-policy).
 
-The scripts call the Python tools in `tools`. Their options are in the first lines of each file: `python -I tools/build.py --help`, `python -I tools/make-manifest.py --help`, and `python -I tools/publish.py --help`.
+The scripts call the Python tools in `tools`. Their options are in the first lines of each file: `python -I tools/build.py --help` and `python -I tools/make-manifest.py --help`.

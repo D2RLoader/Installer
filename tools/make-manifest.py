@@ -2,7 +2,8 @@
 
 It reads the release zip that the D2RLoader build writes (D2RLoader-<version>.zip). It unpacks each file into the
 output folder under its plain file name, and writes manifest.json next to them. The manifest has the size and the
-SHA-256 hash of every file. Upload the whole output folder to the web address (the default is https://d2rloader.net/download/).
+SHA-256 hash of every file, and the file addresses start with the base address (the default is https://d2rloader.net/download/).
+The website makes the manifest of the live release itself. The tests use this script (see docs/manifest.md).
 
 	python -I tools/make-manifest.py <release.zip> <output folder>
 	python -I tools/make-manifest.py <release.zip> <output folder> --version 1.4.0 --base-url https://example.org/files/

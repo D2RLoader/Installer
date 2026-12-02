@@ -78,7 +78,9 @@ The installer ignores keys that it does not know. A later version of the format 
 
 ## Make the manifest
 
-`tools/make-manifest.py` makes the manifest and the download files from the release zip of D2RLoader:
+The website makes the manifest of the live release from its release record, at each switch of the release (D2RLoader.net, `src/server/services/release-record.ts`). The file addresses point to the files of the GitHub release.
+
+`tools/make-manifest.py` makes a manifest and the download files from the release zip of D2RLoader, with the same rules. The tests use it, and it shows what the manifest of a release zip looks like:
 
 ```
 python -I tools/make-manifest.py D2RLoader-1.4.0.zip out/site
@@ -94,8 +96,6 @@ The script does these things:
 - It stops with an error if the release breaks a rule in this document. Examples: an empty file, two files with the same plain name, an unsafe path.
 - It writes nothing when it stops. It does not write into a folder that has files.
 
-Upload the files first and `manifest.json` last. Then no player gets a new manifest before its files are on the website.
-
 ## How an install or update works
 
 1. The installer finds the game folder and checks that `D2R.exe` is in it.
@@ -110,9 +110,9 @@ Upload the files first and `manifest.json` last. Then no player gets a new manif
 
 ## URLs
 
-During beta, the file URLs are fixed. Each release replaces the files at the same URLs. This works because the installer checks the hash of every download, and the hash comes from the manifest. A player who read the old manifest just before an upload can get a file that does not match it. The installer then stops and does not change the game folder. The player runs it again.
+Each release has its own file URLs: the files of its GitHub release, for example `https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.0-beta/D2RLoader.exe`. GitHub answers with a redirect to its file host, and the installer follows it. The files of a published release never change, so a player who read the manifest of the release before gets the files of that release, and their hashes match.
 
-After beta, the `url` values can point to a folder for each version, for example `https://d2rloader.net/download/1.4.0/D2RLoader.exe`. The installer does not change. Only the manifest changes.
+The releases before the GitHub releases (up to `1.3.1-beta`) had fixed URLs in `https://d2rloader.net/download/`, and each release replaced the files at the same URLs. The installer checks the hash of every download, so a file that does not match its manifest stops the install before the game folder changes.
 
 ## Signature (phase 2)
 
