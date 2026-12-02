@@ -41,6 +41,7 @@ You need Inno Setup 7 and Python 3. Double-click `run-tests.cmd`, or run `python
   - A 40 MB file, folder names with non-English letters, and an install from the files that `tools/make-manifest.py` writes.
 - `tests/check-make-manifest.py` tests `tools/make-manifest.py` with small fake release zips: a good release, and many bad ones that each break one rule.
 - `tests/check-publish.py` tests `tools/publish.py`. The "server" is a folder on your PC, `tests/fake_ssh.py` stands in for `ssh` and `scp`, and a small web server hands out that folder. Nothing leaves your PC.
+  - File addresses that answer with a redirect to another host (`127.0.0.2`), as the files of a GitHub release do.
 - `tests/check-languages.py` checks that every translation file has the same texts and `%` codes as `english.isl`, and that every text used in the code exists.
 
 ### Continuous build

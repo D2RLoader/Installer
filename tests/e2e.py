@@ -42,26 +42,38 @@ def check(condition, name):
 # ---- A small web server ----
 
 class Site:
-	"""The files the server hands out, and a record of what was asked for."""
+	"""The files a server hands out, and a record of what was asked for."""
 
-	def __init__(self):
+	def __init__(self, host="127.0.0.1"):
+		self.host = host
 		self.served = {}
+		self.redirects = {}  # Name -> the address that the server sends with 302 instead of the file.
 		self.requests = []
 		self.port = 0
 		self.chunk_delay = 0.0  # Seconds to wait after each 64 KB. The demo uses it to show the progress bar.
 
 	def url(self, name):
-		return f"http://127.0.0.1:{self.port}/{name}"
+		return f"http://{self.host}:{self.port}/{name}"
 
 
 SITE = Site()
+# A second host. GitHub answers the address of a release file with 302 and an address on another host.
+FILE_HOST = Site("127.0.0.2")
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
 	def do_GET(self):
-		name = self.path.lstrip("/")
-		SITE.requests.append(name)
-		data = SITE.served.get(name)
+		site = self.server.site
+		name = self.path.split("?", 1)[0].lstrip("/")
+		site.requests.append(name)
+		target = site.redirects.get(name)
+		if target is not None:
+			self.send_response(302)
+			self.send_header("Location", target)
+			self.send_header("Content-Length", "0")
+			self.end_headers()
+			return
+		data = site.served.get(name)
 		if data is None:
 			self.send_response(404)
 			self.end_headers()
@@ -70,20 +82,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
 		self.send_header("Content-Type", "application/octet-stream")
 		self.send_header("Content-Length", str(len(data)))
 		self.end_headers()
-		if not SITE.chunk_delay:
+		if not site.chunk_delay:
 			self.wfile.write(data)
 			return
 		for start in range(0, len(data), 65536):
 			self.wfile.write(data[start:start + 65536])
-			time.sleep(SITE.chunk_delay)
+			time.sleep(site.chunk_delay)
 
 	def log_message(self, *args):
 		pass
 
 
-def start_server():
-	server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-	SITE.port = server.server_address[1]
+def start_server(site=SITE):
+	server = http.server.ThreadingHTTPServer((site.host, 0), Handler)
+	server.site = site
+	site.port = server.server_address[1]
 	threading.Thread(target=server.serve_forever, daemon=True).start()
 	return server
 
@@ -113,9 +126,19 @@ def publish(files, folders=None, version="1.0.0-test", **top):
 	return SITE.url("manifest.json")
 
 
+def redirected(item):
+	"""Moves the file of a manifest entry to the other host. Its address answers 302 with a signed address, as on GitHub."""
+	name = item["url"].rsplit("/", 1)[1]
+	FILE_HOST.served["asset/" + name] = SITE.served[name]
+	SITE.redirects[name] = FILE_HOST.url(f"asset/{name}?sig=test&response-content-disposition=attachment")
+	return item
+
+
 def reset_site():
-	SITE.served.clear()
-	SITE.requests.clear()
+	for site in (SITE, FILE_HOST):
+		site.served.clear()
+		site.redirects.clear()
+		site.requests.clear()
 
 
 def new_game(work, name="game", with_exe=True):
@@ -774,6 +797,20 @@ def test_make_manifest(work):
 		"make-manifest: an update keeps the config file that the user edited")
 
 
+def test_redirect_to_other_host(work):
+	"""The manifest points to GitHub release files. GitHub answers each address with 302 and an address on another host."""
+	reset_site()
+	game = new_game(work, "redirect")
+	files = [redirected(item) for item in standard_files()]
+	code, log = run_installer(game, publish(files, FOLDERS))
+	check(code == 0, "redirect: exit code 0")
+	wanted = {"D2RLoader.exe": EXE_DATA, "D2RCore.dll": DLL_DATA, "d2rloader.mpq": MPQ_DATA, "d2rloader/config/d2rloader.toml": TOML_DATA}
+	installed = snapshot(game)
+	check(all(installed.get(path) == sha(data) for path, data in wanted.items()), "redirect: every file is installed with the right content")
+	check(sorted(FILE_HOST.requests) == sorted("asset/" + item["url"].rsplit("/", 1)[1] for item in files),
+		"redirect: each file comes from the other host")
+
+
 def test_same_file_names(work):
 	"""Files in different folders can have the same name. Setup keeps their temporary files apart."""
 	reset_site()
@@ -791,6 +828,7 @@ def main():
 		return 2
 
 	server = start_server()
+	file_server = start_server(FILE_HOST)
 	work = Path(tempfile.mkdtemp(prefix="d2rl-e2e-"))
 	try:
 		# Canary: a run with no server cannot write anything. It proves that /DIR= is honored.
@@ -802,7 +840,8 @@ def main():
 
 		for test in (test_fresh_install_and_update, test_rejections, test_broken_manifest, test_game_folder,
 					test_folder_choice, test_game_running, test_locked_file, test_uninstall, test_shortcuts,
-					test_settings_and_installs, test_large_and_unicode, test_same_file_names, test_make_manifest):
+					test_settings_and_installs, test_large_and_unicode, test_same_file_names, test_redirect_to_other_host,
+					test_make_manifest):
 			print(f"-- {test.__name__}", flush=True)
 			try:
 				test(work)
@@ -810,6 +849,7 @@ def main():
 				check(False, f"{test.__name__} raised {error!r}")
 	finally:
 		server.shutdown()
+		file_server.shutdown()
 		if os.environ.get("D2RL_KEEP"):
 			print(f"Kept the work folder: {work}")
 		else:
