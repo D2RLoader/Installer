@@ -8,11 +8,11 @@
 | `src/languages` | The texts of Setup in each language (`.isl` files). See [translations.md](translations.md). |
 | `src/third_party` | A JSON reader for Inno Setup scripts. See [NOTICE.md](../src/third_party/NOTICE.md). |
 | `tests` | Automatic tests. |
-| `tools` | `make-manifest.py` (the manifest and the download files), `build.py` (builds the installer, signed or not), `sign.ps1` (the signing step that `build.py` gives to Inno Setup), and `publish.py` (uploads over SSH). See [releasing.md](releasing.md). |
+| `tools` | `make-manifest.py` (the manifest and the download files), `build.py` (builds the installer, signed or not), `sign.ps1` (the signing step that `build.py` gives to Inno Setup), and `publish.py` (uploads a release over SSH). See [releasing.md](releasing.md). |
 | `docs` | This documentation. |
 | `assets` | The pictures of the Setup window, made from the D2RLoader logo (`portal.png`). `generated` has the finished files. Run `python -I assets/make-art.py` to make them again. It needs `ffmpeg`. |
 
-The `.cmd` files in the main folder run the Python tools without options: `build-installer.cmd`, `make-release.cmd`, `publish-release.cmd`, `publish-installer.cmd`, and `run-tests.cmd`.
+The `.cmd` files in the main folder run the Python tools without options: `build-installer.cmd`, `make-release.cmd`, `publish-release.cmd`, and `run-tests.cmd`.
 
 ## Build
 
@@ -25,6 +25,8 @@ ISCC src\installer.iss
 The installer is `out\D2RLoader-Installer.exe`. It is not signed.
 
 `python -I tools/build.py` builds the same installer and signs it. It uses the newest valid certificate with the subject `CN=D2RLoader` and a private key in the Windows certificate store. It adds a time stamp from a web request. It prints which certificate it uses and when the certificate ends. Without such a certificate, it builds the installer without a signature and says so. This is the case on the PC of a person who forks the project. `--unsigned` and `--thumbprint <thumbprint>` change this.
+
+`tools/build.py` also writes the Git commit into the product version of the file, for example `0.2.0+5f1c2ab3d4e5`: the version, and the first 12 characters of the commit. The product version ends with `.dirty` when the checkout has uncommitted changes, and a staging build has `-staging` after the version. The release page of the website reads it (see [releasing.md](releasing.md#release-the-installer)). `ISCC` alone writes only the version.
 
 The pictures and the icon in `assets` are the D2RLoader logo, which is not under the GPL (see [NOTICE.md](../assets/NOTICE.md)). To build a version without them, give `/DNO_ART` to the compiler, or delete `assets/generated`. Setup then uses the standard Inno Setup pictures.
 
@@ -39,9 +41,9 @@ You need Inno Setup 7 and Python 3. Double-click `run-tests.cmd`, or run `python
   - The choice of game folder, a running game, and a locked file (Setup stops and puts back the files).
   - The uninstaller, also after an update, after a manual unpack, while the game runs, and with two game folders.
   - A 40 MB file, folder names with non-English letters, and an install from the files that `tools/make-manifest.py` writes.
+  - File addresses that answer with a redirect to another host (`127.0.0.2`), as the files of a GitHub release do.
 - `tests/check-make-manifest.py` tests `tools/make-manifest.py` with small fake release zips: a good release, and many bad ones that each break one rule.
 - `tests/check-publish.py` tests `tools/publish.py`. The "server" is a folder on your PC, `tests/fake_ssh.py` stands in for `ssh` and `scp`, and a small web server hands out that folder. Nothing leaves your PC.
-  - File addresses that answer with a redirect to another host (`127.0.0.2`), as the files of a GitHub release do.
 - `tests/check-languages.py` checks that every translation file has the same texts and `%` codes as `english.isl`, and that every text used in the code exists.
 
 ### Continuous build
@@ -56,7 +58,7 @@ You need Inno Setup 7 and Python 3. Double-click `run-tests.cmd`, or run `python
 
 To use a newer Inno Setup, change the version in the URL and the hash in the workflow together.
 
-A tag that starts with `v` (for example `v0.1.0`) also starts a second job, `release`. The build job first checks that the tag is `v` plus the `InstallerVersion` in `src/installer.iss`, so a wrong tag stops the build. The `release` job gets the installer from the build and checks its hash against the one that the build reported. Then it makes a GitHub release with the file `D2RLoader-Installer-<version>-unsigned.exe`. This job has write access to releases. It does not check out the repository and runs none of its code. The release notes have the commit, the hash, and a note that the file is not signed.
+The workflow makes no release and has no write access. The release page of the website makes the GitHub releases from the signed build (see [releasing.md](releasing.md#release-the-installer)).
 
 ### The test build
 

@@ -1,12 +1,11 @@
-"""Uploads a release to the website over SSH. The easy way is publish-release.cmd and publish-installer.cmd in the main folder.
+"""Uploads a release to the website over SSH. The easy way is publish-release.cmd in the main folder.
 
 	python -I tools/publish.py release <release.zip> [--target test|live] [--allow-preview] [--yes]
-	python -I tools/publish.py installer [--yes]
 
 "release" makes the manifest from the zip (like make-release.cmd), shows what it will upload, and asks you to type yes.
 Then it uploads the release ZIP and the four files, and uploads manifest.json last. Then it downloads every file from the
 public address and checks its size and SHA-256. The target "test" uses the folder test/ on the server, without the ZIP.
-"installer" uploads out/D2RLoader-Installer.exe to the live folder.
+The installer is not uploaded here. The release page of the website publishes it (see docs/releasing.md).
 
 The settings are in publish.env (not committed; see publish.env.example). The script runs the programs ssh and scp from your PATH,
 so the key, the port, and the user come from your SSH configuration. No password or key is in the project.
@@ -30,7 +29,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV_FILE = ROOT / "publish.env"
-INSTALLER = ROOT / "out" / "D2RLoader-Installer.exe"
 KNOWN_KEYS = {"SSH_TARGET", "REMOTE_DIR", "PUBLIC_URL"}
 SAFE_NAME = re.compile(r"[A-Za-z0-9._-]+")
 TEST_FOLDER = "test"
@@ -236,46 +234,19 @@ def publish_release(zip_path, settings, target, allow_preview, assume_yes):
 		print(f"Next: build a test installer with build-installer.cmd {public_url}manifest.json, and try it. Delete the files in the test folder afterwards.")
 
 
-def publish_installer(settings, installer, assume_yes):
-	if not installer.is_file():
-		raise PublishError(f"{installer} was not found. Build it first with build-installer.cmd.")
-	build = load_tool("build.py", "build")
-	status, signer = build.signature_of(installer)
-	print("\nPublish the installer to the LIVE site")
-	print(f"  Server:    {settings['target']}  {settings['remote_dir']}")
-	print(f"  Address:   {settings['public_url']}{installer.name}")
-	print(f"  File:      {installer.stat().st_size:,} bytes")
-	print(f"  SHA-256:   {hashlib.sha256(installer.read_bytes()).hexdigest()}")
-	print(f"  Signature: {status}" + (f", signer {signer}" if signer else ""))
-	if not signer:
-		print("  WARNING: this installer is NOT signed.")
-	print("  In D2RLoader.net run `pnpm installer:update` with this same file first. It writes the size and hash for the page.\n")
-	confirm(assume_yes)
-
-	upload(settings, settings["remote_dir"], installer.parent, [installer.name], create_folder=False)
-	if not check_public_files(settings["public_url"], [(installer.name, installer)]):
-		raise PublishError("The public file is wrong. Read the line above.")
-	print("\nDone. Next: in D2RLoader.net run `pnpm download:verify`, then commit and deploy the page.")
-
-
 def main():
-	parser = argparse.ArgumentParser(description="Uploads a release or the installer to the website over SSH.")
+	parser = argparse.ArgumentParser(description="Uploads a release to the website over SSH.")
 	commands = parser.add_subparsers(dest="command", required=True)
 	release = commands.add_parser("release", help="upload a release (the ZIP, the four files, and the manifest)")
 	release.add_argument("zip", type=Path, help="the release zip (D2RLoader-<version>.zip)")
 	release.add_argument("--target", choices=["test", "live"], help="where to publish (default: ask)")
 	release.add_argument("--allow-preview", action="store_true", help="allow a preview version on the live site")
-	installer = commands.add_parser("installer", help="upload out/D2RLoader-Installer.exe to the live folder")
-	for command in (release, installer):
-		command.add_argument("--yes", action="store_true", help="do not ask for confirmation (for tests)")
+	release.add_argument("--yes", action="store_true", help="do not ask for confirmation (for tests)")
 	args = parser.parse_args()
 
 	try:
 		settings = read_settings(ENV_FILE)
-		if args.command == "installer":
-			publish_installer(settings, INSTALLER, args.yes)
-		else:
-			publish_release(args.zip, settings, args.target or choose_target(), args.allow_preview, args.yes)
+		publish_release(args.zip, settings, args.target or choose_target(), args.allow_preview, args.yes)
 	except PublishError as error:
 		print("\nERROR: " + str(error), file=sys.stderr)
 		return 1

@@ -207,21 +207,6 @@ def main():
 		os.environ.pop("D2RL_FAKE_CORRUPT")
 		check(error is not None and "wrong" in error and "FAILED" in shown and "D2RCore.dll" in shown, "a file that is wrong on the server is found by the check of the public files")
 
-		# ---- The installer ----
-		exe = work / "D2RLoader-Installer.exe"
-		exe.write_bytes(os.urandom(5000))
-		before = listing(live)
-		error, shown = attempt(publish.publish_installer, settings, exe, True)
-		check(error is None and (live / exe.name).read_bytes() == exe.read_bytes(), "installer: the exe is uploaded to the live folder" + (f" ({error})" if error else ""))
-		check(sorted(set(listing(live)) - set(before)) == [exe.name], "installer: only the exe is added")
-		check("NOT signed" in shown and "pnpm installer:update" in shown, "installer: an unsigned exe gets a warning, and the page step is named")
-		error, _ = attempt(publish.publish_installer, settings, work / "missing.exe", True)
-		check(error is not None and "build-installer.cmd" in error, "installer: a missing exe says how to build it")
-		publish.ask = lambda question: "no"
-		error, _ = attempt(publish.publish_installer, settings, exe, False)
-		publish.ask = real_ask
-		check(error is not None and "Not confirmed" in error, "installer: needs a yes")
-
 		# ---- The command line ----
 		old_env_file = publish.ENV_FILE
 		publish.ENV_FILE = work / "no-such.env"

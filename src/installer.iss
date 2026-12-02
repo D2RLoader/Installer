@@ -9,6 +9,20 @@
   #define OutputName "D2RLoader-Installer"
 #endif
 
+; The product version of the file names the build: the version, "-staging" for a build that reads another manifest,
+; and "+" with the Git commit that tools\build.py gives as SourceCommit, for example 0.2.0+5f1c2ab3d4e5.
+; The release page of the website reads it and refuses a staging build, a build with uncommitted changes, and a build without a commit.
+#ifdef ManifestUrl
+  #define Staging "-staging"
+#else
+  #define Staging ""
+#endif
+#ifdef SourceCommit
+  #define ProductTextVersion InstallerVersion + Staging + "+" + SourceCommit
+#else
+  #define ProductTextVersion InstallerVersion + Staging
+#endif
+
 #ifndef ManifestUrl
   #define ManifestUrl "https://d2rloader.net/download/manifest.json"
 #endif
@@ -63,6 +77,7 @@ OutputDir=..\out
 OutputBaseFilename={#OutputName}
 ; The details that Windows shows for the file (Properties, Details). Setup and the uninstaller both have them.
 VersionInfoVersion={#InstallerVersion}
+VersionInfoProductTextVersion={#ProductTextVersion}
 VersionInfoCompany=D2RLoader
 VersionInfoProductName=D2RLoader
 VersionInfoDescription=D2RLoader Setup
