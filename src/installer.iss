@@ -3,7 +3,7 @@
 ; checks each file, and copies the files into the game folder. Run it again to update.
 ; See docs\manifest.md for the manifest. Build: ISCC src\installer.iss
 
-#define InstallerVersion "0.1.0"
+#define InstallerVersion "0.2.0"
 
 #ifndef OutputName
   #define OutputName "D2RLoader-Installer"
